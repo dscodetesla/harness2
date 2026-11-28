@@ -97,6 +97,20 @@ class HostRemoteTests(unittest.TestCase):
                 remote.host_catalog()
             self.entry[field] = previous
 
+    def test_receiver_path_follows_registered_ssh_user(self):
+        self.entry["ssh_user"] = "dmitriy"
+        self.entry["python"] = "/home/dmitriy/src/harness2/.venv-mcp/bin/python"
+        self.write_registry()
+        with patch.object(remote.subprocess, "run", side_effect=self.subprocess):
+            reply = remote.call("x99mg", "inventory", {})
+        self.assertTrue(reply["transport_verified"])
+        self.assertEqual(self.argv[-1],
+            "/home/dmitriy/src/harness2/.venv-mcp/bin/python -m harness2.host_remote receive")
+        self.entry["python"] = "/home/user/src/harness2/.venv-mcp/bin/python"
+        self.write_registry()
+        with self.assertRaises(remote.HostRemoteError):
+            remote.host_catalog()
+
     def test_registry_rejects_invalid_ports(self):
         for port in [0, -1, 65536, True, "2222"]:
             self.entry["ssh_port"] = port

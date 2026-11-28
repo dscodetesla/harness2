@@ -68,8 +68,9 @@ def _registry():
         for key in ("hostname", "ssh_host", "ssh_user"):
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,252}", item[key]):
                 raise HostRemoteError("Invalid registered SSH address or user")
-        if item["python"] != PYTHON:
-            raise HostRemoteError("Remote Python must use the fixed engineering receiver")
+        expected_python = f'/home/{item["ssh_user"]}/src/harness2/.venv-mcp/bin/python'
+        if item["python"] != expected_python:
+            raise HostRemoteError("Remote Python must use the registered user fixed engineering receiver")
         for key in ("identity_file", "known_hosts_file"):
             path = Path(item[key])
             if not path.is_absolute() or not path.resolve().is_relative_to((HOST_HOME / ".config/harness2/ssh").resolve()):
@@ -151,7 +152,8 @@ def call(host, operation, arguments):
             "-o", "IdentitiesOnly=yes", "-o", "ConnectTimeout=5",
             "-o", "ConnectionAttempts=1", "-o", "GlobalKnownHostsFile=/dev/null",
             "-o", "UserKnownHostsFile=" + target["known_hosts_file"],
-            "-i", target["identity_file"], target["ssh_user"] + "@" + target["ssh_host"], RECEIVER]
+            "-i", target["identity_file"], target["ssh_user"] + "@" + target["ssh_host"],
+            target["python"] + " -m harness2.host_remote receive"]
     started = time.monotonic()
     try:
         with tempfile.TemporaryFile() as stdout:
